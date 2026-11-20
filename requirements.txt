@@ -1,0 +1,9 @@
+Flask
+scapy
+numpy
+pandas
+scikit-learn
+SQLAlchemy
+python-dotenv
+joblib
+reportlab
