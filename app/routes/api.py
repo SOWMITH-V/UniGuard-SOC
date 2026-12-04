@@ -834,6 +834,14 @@ def stream_start():
                 candidate = candidate.resolve()
             if not str(candidate).startswith(str(cfg.base_dir.resolve())):
                 return jsonify({"error": "Invalid stream source path."}), 400
+            if not candidate.is_file() and raw_source == "test_traffic.pcap":
+                uploaded = sorted(
+                    cfg.upload_folder.glob("*.pcap*"),
+                    key=lambda p: p.stat().st_mtime,
+                    reverse=True,
+                )
+                if uploaded:
+                    candidate = uploaded[0].resolve()
             status = mgr.start_pcap_stream(
                 pcap_path=candidate,
                 on_flow_batch=_on_flow_batch,

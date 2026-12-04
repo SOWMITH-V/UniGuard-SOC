@@ -169,7 +169,7 @@ def generate_job_pdf_report(
             )
         evt_table = Table(
             evt_rows,
-            colWidths=[28 * mm, 42 * mm, 20 * mm, 48 * mm, 34 * mm],
+            colWidths=[34 * mm, 38 * mm, 18 * mm, 48 * mm, 34 * mm],
         )
         evt_table.setStyle(
             TableStyle(
@@ -219,7 +219,7 @@ def generate_job_pdf_report(
                     (rec.tx_hash or "N/A")[:22] + "...",
                 ]
             )
-        bc_table = Table(bc_rows, colWidths=[28 * mm, 34 * mm, 30 * mm, 26 * mm, 54 * mm])
+        bc_table = Table(bc_rows, colWidths=[34 * mm, 32 * mm, 28 * mm, 24 * mm, 54 * mm])
         bc_table.setStyle(
             TableStyle(
                 [

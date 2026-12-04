@@ -575,10 +575,31 @@ tr:hover td {
   .sidebar {
     position: fixed;
     left: 0;
+    top: 0;
+  }
+  .sidebar:not(.collapsed) {
+    box-shadow: 4px 0 24px rgba(0, 0, 0, 0.6);
   }
   .sidebar.collapsed {
     width: 0;
     overflow: hidden;
     border-right: none;
+  }
+  .main-area {
+    width: 100%;
+    overflow-x: hidden;
+  }
+  .topbar {
+    height: auto;
+    flex-wrap: wrap;
+    padding: 10px 14px;
+  }
+  .topbar-right {
+    flex-wrap: wrap;
+    width: 100%;
+  }
+  .search-input {
+    flex: 1;
+    min-width: 140px;
   }
 }
