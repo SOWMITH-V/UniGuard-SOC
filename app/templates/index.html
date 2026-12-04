@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="csrf-token" content="{{ csrf_token }}" />
+  <title>UniGuard SOC — Unidirectional IP Threat Detection</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/soc.css') }}" />
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Collapsible Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-mark">UG</div>
+          <div class="brand-text">
+            <span class="brand-name">UniGuard SOC</span>
+            <span class="brand-sub">SIH26145 · NTRO</span>
+          </div>
+        </div>
+        <button class="icon-btn" id="sidebarToggle" title="Toggle Navigation">≡</button>
+      </div>
+
+      <nav class="nav-list">
+        <div class="nav-section">Operations</div>
+        <button class="nav-item active" data-view="overview"><span class="nav-icon">01</span><span class="nav-label">Overview Dashboard</span></button>
+        <button class="nav-item" data-view="traffic"><span class="nav-icon">02</span><span class="nav-label">Traffic Analysis</span></button>
+        <button class="nav-item" data-view="flows"><span class="nav-icon">03</span><span class="nav-label">Flow Explorer</span></button>
+
+        <div class="nav-section">Detection &amp; Response</div>
+        <button class="nav-item" data-view="threats"><span class="nav-icon">04</span><span class="nav-label">Threat Intelligence</span></button>
+        <button class="nav-item" data-view="alerts"><span class="nav-icon">05</span><span class="nav-label">Security Alerts</span></button>
+        <button class="nav-item" data-view="ml"><span class="nav-icon">06</span><span class="nav-label">AI/ML Analytics</span></button>
+
+        <div class="nav-section">Governance</div>
+        <button class="nav-item" data-view="blockchain"><span class="nav-icon">07</span><span class="nav-label">Blockchain Audit</span></button>
+        <button class="nav-item" data-view="reports"><span class="nav-icon">08</span><span class="nav-label">Reports</span></button>
+        <button class="nav-item" data-view="settings"><span class="nav-icon">09</span><span class="nav-label">System Settings</span></button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <span class="sidebar-footer-text">Mode: Unidirectional IP Only</span>
+      </div>
+    </aside>
+
+    <!-- Main Workspace -->
+    <div class="main-area">
+      <header class="topbar">
+        <div class="topbar-left">
+          <h1 class="page-title" id="pageTitle">Overview Dashboard</h1>
+        </div>
+        <div class="topbar-right">
+          <input type="search" id="globalSearch" class="search-input" placeholder="Search IP or Flow ID..." />
+          <button class="btn btn-sm" id="notificationBtn" title="View Open Alerts">
+            Alerts: <span id="openAlertCount">0</span>
+          </button>
+          <div class="health-pill" id="healthIndicator">
+            <span class="dot" id="healthDot"></span>
+            <span id="healthText">Checking...</span>
+          </div>
+          <span class="badge badge-neutral" id="sessionUserBadge">{{ current_user.username if current_user else '' }} · {{ current_user.role if current_user else '' }}</span>
+          <button class="btn btn-sm" id="logoutBtn">Sign Out</button>
+          <button class="btn btn-sm" id="refreshAllBtn">Refresh</button>
+        </div>
+      </header>
+
+      <main class="content-body">
+        <!-- 1. Overview Dashboard -->
+        <section class="view-panel active" id="view-overview">
+          <div class="kpi-grid">
+            <div class="card">
+              <div class="kpi-label">Total Analysed Flows</div>
+              <div class="kpi-value" id="kpiTotalFlows">0</div>
+              <div class="kpi-sub">Independent unidirectional 5-tuples</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Suspicious Flows</div>
+              <div class="kpi-value" id="kpiSuspiciousFlows">0</div>
+              <div class="kpi-sub">Flagged by ML or anomaly detector</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Detected Threats</div>
+              <div class="kpi-value" id="kpiTotalThreats">0</div>
+              <div class="kpi-sub">Canonical threat events generated</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Critical Open Alerts</div>
+              <div class="kpi-value critical" id="kpiCriticalAlerts">0</div>
+              <div class="kpi-sub">Requiring immediate analyst triage</div>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Active Analysis Jobs</div>
+              <div class="kpi-value" id="kpiActiveJobs">0</div>
+              <div class="kpi-sub">Pending or processing captures</div>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Traffic Activity Timeline</h2></div>
+              <div class="chart-box"><canvas id="timelineChart"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Threat Severity Distribution</h2></div>
+              <div class="chart-box"><canvas id="severityChart"></canvas></div>
+            </div>
+          </div>
+
+          <div class="grid-3">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Protocol Distribution</h2></div>
+              <div class="chart-box"><canvas id="protocolChart"></canvas></div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">AI Model Performance</h2></div>
+              <div id="overviewModelBox" class="empty-state">Loading model status...</div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Blockchain Integrity Status</h2></div>
+              <div id="overviewBlockchainBox" class="empty-state">Loading integrity status...</div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Recent Security Incidents</h2>
+              <button class="btn btn-sm" data-jump="alerts">View All Alerts</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Alert UID</th><th>Severity</th><th>Category</th><th>Source → Dest</th><th>Occurrences</th><th>Status</th></tr>
+                </thead>
+                <tbody id="overviewIncidentsBody">
+                  <tr><td colspan="6" class="empty-state">No incidents recorded yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. Traffic Analysis -->
+        <section class="view-panel" id="view-traffic">
+          <div class="card" style="margin-bottom: 16px;">
+            <div class="card-header">
+              <h2 class="card-title">PCAP / PCAPNG Capture Ingestion</h2>
+              <span class="badge badge-neutral">Offline &amp; Unprivileged</span>
+            </div>
+            <div class="upload-zone" id="uploadZone">
+              <p style="margin:0 0 10px;color:var(--text-secondary);">
+                Select a <code>.pcap</code> or <code>.pcapng</code> capture file (max 50 MB). Reverse traffic is never assumed.
+              </p>
+              <input type="file" id="pcapFileInput" accept=".pcap,.pcapng" style="margin-bottom:10px;" />
+              <div>
+                <button class="btn btn-primary" id="uploadAnalyzeBtn">Upload &amp; Run Unidirectional Analysis</button>
+              </div>
+              <div id="uploadStatusMsg" style="margin-top:10px;font-size:12.5px;color:var(--text-secondary);"></div>
+            </div>
+          </div>
+
+          <div class="card" style="margin-bottom: 16px;">
+            <div class="card-header">
+              <h2 class="card-title">Mode B — Incremental &amp; Passive Traffic Stream</h2>
+              <span class="badge badge-neutral" id="streamStateBadge">Idle</span>
+            </div>
+            <div class="toolbar" style="margin-bottom:0;">
+              <select id="streamModeSelect" class="select-input">
+                <option value="pcap_stream">Incremental PCAP Feed (test_traffic.pcap)</option>
+                <option value="live_interface">Live Passive Interface (Requires Npcap)</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="streamStartBtn">Start Stream</button>
+              <button class="btn btn-sm" id="streamStopBtn">Stop &amp; Flush</button>
+              <span id="streamStatsText" class="kpi-sub">No active stream.</span>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Analysis Jobs History</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Job UID</th><th>Filename</th><th>Status</th><th>Packets (Proc/Total)</th><th>Skipped (Non-IP/Frag)</th><th>Flows (Susp/Total)</th><th>Created</th><th>Action</th></tr>
+                </thead>
+                <tbody id="jobsTableBody">
+                  <tr><td colspan="8" class="empty-state">No analysis jobs yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 3. Flow Explorer -->
+        <section class="view-panel" id="view-flows">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Unidirectional Flow Explorer</h2></div>
+            <div class="toolbar">
+              <input type="search" id="flowSearchInput" class="search-input" placeholder="Filter by IP, Flow ID, or label..." />
+              <select id="flowProtoFilter" class="select-input">
+                <option value="">All Protocols</option>
+                <option value="6">TCP (6)</option>
+                <option value="17">UDP (17)</option>
+                <option value="1">ICMP (1)</option>
+                <option value="58">ICMPv6 (58)</option>
+              </select>
+              <select id="flowSuspFilter" class="select-input">
+                <option value="">All Flows</option>
+                <option value="true">Suspicious Only</option>
+                <option value="false">Benign Only</option>
+              </select>
+              <select id="flowSortSelect" class="select-input">
+                <option value="id:desc">Newest First</option>
+                <option value="packet_rate:desc">Highest Packet Rate</option>
+                <option value="total_bytes:desc">Highest Byte Volume</option>
+                <option value="packet_count:desc">Most Packets</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="flowApplyFilterBtn">Apply</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Flow ID</th><th>Direction (Src → Dst)</th><th>Proto</th><th>Packets</th><th>Bytes</th><th>Duration (s)</th><th>Pkt/s</th><th>Prediction</th><th>Inspect</th></tr>
+                </thead>
+                <tbody id="flowsTableBody">
+                  <tr><td colspan="9" class="empty-state">No flows found.</td></tr>
+                </tbody>
+              </table>
+            </div>
+            <div class="toolbar" style="margin-top:12px;margin-bottom:0;justify-content:space-between;">
+              <span id="flowPageInfo" class="kpi-sub">Page 1</span>
+              <div style="display:flex;gap:8px;">
+                <button class="btn btn-sm" id="flowPrevBtn">Previous</button>
+                <button class="btn btn-sm" id="flowNextBtn">Next</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4. Threat Intelligence -->
+        <section class="view-panel" id="view-threats">
+          <div class="grid-3">
+            <div class="card">
+              <div class="kpi-label">Supported Unidirectional Categories</div>
+              <ul style="margin:8px 0 0;padding-left:18px;color:var(--text-secondary);font-size:12.5px;">
+                <li>DDoS (High-rate SYN / packet bursts)</li>
+                <li>Port Scan (Short unidirectional probes)</li>
+                <li>Suspicious DNS / Tunnelling Indicator</li>
+                <li>C2 Beaconing Indicator (Low-jitter IAT)</li>
+                <li>Data Exfiltration Indicator (Sustained volume)</li>
+                <li>Unknown Anomaly (Isolation Forest outlier)</li>
+              </ul>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Directional Constraints</div>
+              <p style="margin:8px 0 0;color:var(--text-secondary);font-size:12.5px;">
+                Every observation represents strictly one direction: <code class="mono">(src_ip, dst_ip, src_port, dst_port, protocol)</code>.
+                No reverse-direction packets or upload/download ratios are assumed.
+              </p>
+            </div>
+            <div class="card">
+              <div class="kpi-label">Category Breakdown</div>
+              <div id="threatCategorySummary" class="empty-state">No threats detected yet.</div>
+            </div>
+          </div>
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header"><h2 class="card-title">Multi-Flow Incident Correlations</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Correlation UID</th><th>Type</th><th>Severity</th><th>Source → Dest</th><th>Flows / Ports / Hosts</th><th>Evidence</th></tr>
+                </thead>
+                <tbody id="correlationsTableBody">
+                  <tr><td colspan="6" class="empty-state">No multi-flow correlations yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Evidence-Based Threat Feed</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Event UID</th><th>Category</th><th>Severity</th><th>Source → Dest</th><th>Observable Evidence</th><th>Detected</th></tr>
+                </thead>
+                <tbody id="threatIntelBody">
+                  <tr><td colspan="6" class="empty-state">No threat events recorded.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 5. Security Alerts -->
+        <section class="view-panel" id="view-alerts">
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Security Alerts Triage Queue</h2></div>
+            <div class="toolbar">
+              <input type="search" id="alertSearchInput" class="search-input" placeholder="Search alert title or UID..." />
+              <select id="alertSeverityFilter" class="select-input">
+                <option value="">All Severities</option>
+                <option value="Critical">Critical</option>
+                <option value="High">High</option>
+                <option value="Medium">Medium</option>
+                <option value="Low">Low</option>
+              </select>
+              <select id="alertStatusFilter" class="select-input">
+                <option value="">All Statuses</option>
+                <option value="open">Open</option>
+                <option value="investigating">Investigating</option>
+                <option value="resolved">Resolved</option>
+                <option value="false_positive">False Positive</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="alertApplyFilterBtn">Filter</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Alert UID</th><th>Severity</th><th>Category</th><th>Title</th><th>Count</th><th>Status</th><th>Last Seen</th><th>Action</th></tr>
+                </thead>
+                <tbody id="alertsTableBody">
+                  <tr><td colspan="8" class="empty-state">No security alerts found.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 6. AI/ML Analytics -->
+        <section class="view-panel" id="view-ml">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header">
+              <h2 class="card-title">AI/ML Model Evaluation &amp; Comparison</h2>
+              <button class="btn btn-primary btn-sm" id="trainBaselineBtn">Train / Refresh Baseline Model</button>
+            </div>
+            <div id="mlMetaSummary" class="empty-state">No model evaluation loaded yet.</div>
+          </div>
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Model Comparison (Actual Test Split Metrics)</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Algorithm</th><th>Type</th><th>Accuracy</th><th>F1</th><th>FPR</th><th>FNR</th><th>Latency (ms/flow)</th></tr>
+                  </thead>
+                  <tbody id="mlComparisonBody">
+                    <tr><td colspan="7" class="empty-state">Train or load a model to view comparison metrics.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Best Model Confusion Matrix</h2></div>
+              <div id="confusionMatrixBox" class="empty-state">No confusion matrix available.</div>
+            </div>
+          </div>
+          <div class="card" style="margin-top:16px;">
+            <div class="card-header">
+              <h2 class="card-title">Offline Performance &amp; Throughput Benchmarks</h2>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <select id="benchmarkSizeSelect" class="select-input">
+                  <option value="small">Small (100 pkts)</option>
+                  <option value="medium">Medium (500 pkts)</option>
+                  <option value="large">Large (1500 pkts)</option>
+                </select>
+                <button class="btn btn-primary btn-sm" id="runBenchmarkBtn">Run Benchmark</button>
+              </div>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Benchmark UID</th><th>Size</th><th>Packets / Flows</th><th>PPS</th><th>Flows/s</th><th>Mbps</th><th>Peak Mem (MB)</th><th>Total (s)</th></tr>
+                </thead>
+                <tbody id="benchmarksTableBody">
+                  <tr><td colspan="8" class="empty-state">No benchmarks executed yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 7. Blockchain Audit -->
+        <section class="view-panel" id="view-blockchain">
+          <div class="card">
+            <div class="card-header">
+              <h2 class="card-title">Tamper-Evident Security Event Ledger</h2>
+              <span class="badge badge-neutral" id="bcModeBadge">Checking mode...</span>
+            </div>
+            <p style="margin:0 0 12px;color:var(--text-secondary);font-size:12.5px;">
+              Only canonical event identifiers, SHA-256 hashes, and timestamps are registered. PCAPs, payloads, and private keys are never stored on-chain.
+            </p>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Event UID</th><th>SHA-256 Event Hash</th><th>Network</th><th>Reg. Status</th><th>Verification</th><th>Tx / Chain Ref</th><th>Verify</th></tr>
+                </thead>
+                <tbody id="blockchainTableBody">
+                  <tr><td colspan="7" class="empty-state">No blockchain audit records yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 8. Reports -->
+        <section class="view-panel" id="view-reports">
+          <div class="card" style="margin-bottom:16px;">
+            <div class="card-header"><h2 class="card-title">Generate PDF Security Report</h2></div>
+            <div class="toolbar" style="margin-bottom:0;">
+              <select id="reportJobSelect" class="select-input" style="min-width:280px;">
+                <option value="">Select an analysis job...</option>
+              </select>
+              <button class="btn btn-primary" id="generateReportBtn">Generate PDF Report</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-header"><h2 class="card-title">Generated Reports</h2></div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Report UID</th><th>Title</th><th>Job ID</th><th>Generated At</th><th>Download</th></tr>
+                </thead>
+                <tbody id="reportsTableBody">
+                  <tr><td colspan="5" class="empty-state">No PDF reports generated yet.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- 9. System Settings -->
+        <section class="view-panel" id="view-settings">
+          <div class="grid-2">
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Platform Health &amp; Architecture</h2></div>
+              <div id="settingsHealthDetails" class="empty-state">Loading diagnostics...</div>
+            </div>
+            <div class="card">
+              <div class="card-header"><h2 class="card-title">Recent System Activity Log</h2></div>
+              <div class="table-wrap">
+                <table>
+                  <thead>
+                    <tr><th>Level</th><th>Module</th><th>Action</th><th>Details</th></tr>
+                  </thead>
+                  <tbody id="activityLogBody">
+                    <tr><td colspan="4" class="empty-state">No activity logs yet.</td></tr>
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+          <div class="card" id="adminUsersCard" style="margin-top:16px;display:none;">
+            <div class="card-header">
+              <h2 class="card-title">User &amp; Role Management (Administrator)</h2>
+            </div>
+            <div class="toolbar">
+              <input type="text" id="newUsername" class="text-input" placeholder="Username" />
+              <input type="email" id="newEmail" class="text-input" placeholder="Email" />
+              <input type="password" id="newPassword" class="text-input" placeholder="Password (min 8 chars)" />
+              <select id="newUserRole" class="select-input">
+                <option value="viewer">Viewer</option>
+                <option value="security_analyst">Security Analyst</option>
+                <option value="administrator">Administrator</option>
+              </select>
+              <button class="btn btn-primary btn-sm" id="createUserBtn">Create User</button>
+            </div>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr><th>Username</th><th>Email</th><th>Role</th><th>Status</th><th>Failed Logins</th><th>Action</th></tr>
+                </thead>
+                <tbody id="adminUsersBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- Flow Inspection Modal -->
+  <div class="modal-backdrop" id="flowModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h2 class="card-title">Unidirectional Flow Investigation</h2>
+        <button class="icon-btn" id="closeFlowModal">✕</button>
+      </div>
+      <div id="flowModalContent"></div>
+    </div>
+  </div>
+
+  <!-- Alert Review Modal -->
+  <div class="modal-backdrop" id="alertModal">
+    <div class="modal-card">
+      <div class="card-header">
+        <h2 class="card-title">Review Security Alert</h2>
+        <button class="icon-btn" id="closeAlertModal">✕</button>
+      </div>
+      <div id="alertModalMeta"></div>
+      <div style="margin-top:12px;display:flex;flex-direction:column;gap:10px;">
+        <label>
+          <span class="detail-label" style="display:block;margin-bottom:4px;">Alert Status</span>
+          <select id="alertReviewStatus" class="select-input" style="width:100%;">
+            <option value="open">Open</option>
+            <option value="investigating">Investigating</option>
+            <option value="resolved">Resolved</option>
+            <option value="false_positive">False Positive</option>
+          </select>
+        </label>
+        <label>
+          <span class="detail-label" style="display:block;margin-bottom:4px;">Assigned Analyst</span>
+          <input type="text" id="alertAssignedAnalyst" class="text-input" style="width:100%;" placeholder="Analyst username..." />
+        </label>
+        <label>
+          <span class="detail-label" style="display:block;margin-bottom:4px;">Analyst Notes</span>
+          <textarea id="alertReviewNotes" class="textarea-input" rows="2" style="width:100%;" placeholder="Document investigation findings..."></textarea>
+        </label>
+        <label>
+          <span class="detail-label" style="display:block;margin-bottom:4px;">Resolution Details</span>
+          <textarea id="alertResolutionDetails" class="textarea-input" rows="2" style="width:100%;" placeholder="Document containment or false-positive rationale..."></textarea>
+        </label>
+        <div style="display:flex;justify-content:flex-end;gap:8px;">
+          <button class="btn" id="cancelAlertModal">Cancel</button>
+          <button class="btn btn-primary" id="saveAlertReviewBtn">Save Review</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastBox"></div>
+
+  <script src="{{ url_for('static', filename='js/soc.js') }}"></script>
+</body>
+</html>

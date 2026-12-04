@@ -37,6 +37,9 @@ reports/*
 uploads/*
 models/*.pkl
 models/*.joblib
+models/latest_model.json
+blockchain/local_audit_ledger.jsonl
+*.phase11-backup
 
 # OS files
 .DS_Store
