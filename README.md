@@ -112,8 +112,6 @@ Open **`http://127.0.0.1:5000`** in your browser.
 
 - [Architecture & Mermaid Diagrams](docs/ARCHITECTURE_AND_DIAGRAMS.md)
 - [Deployment, API & Demo Guide](docs/DEPLOYMENT_AND_DEMO_GUIDE.md)
-- [Final-Year Project Report & Viva Q&A](docs/PROJECT_REPORT_AND_VIVA.md)
-
 ## Disclaimer
 
 Intended strictly for authorised cybersecurity research, educational use, and controlled testing.
