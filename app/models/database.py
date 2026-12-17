@@ -351,6 +351,38 @@ class LoginAudit(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utc_now, nullable=False)
 
 
+def _ensure_sqlite_schema_migrations(engine: Any) -> None:
+    """Safely add any newly introduced columns to existing SQLite tables."""
+    migrations = {
+        "traffic_flows": {
+            "metadata_json": "TEXT NOT NULL DEFAULT '{}'",
+        },
+        "security_alerts": {
+            "assigned_analyst": "VARCHAR(64)",
+            "resolution_details": "TEXT",
+            "recommended_steps_json": "TEXT NOT NULL DEFAULT '[]'",
+            "related_flow_ids_json": "TEXT NOT NULL DEFAULT '[]'",
+        },
+        "model_records": {
+            "feature_contract_version": "VARCHAR(64) NOT NULL DEFAULT '1.0.0-unidirectional-26'",
+            "training_dataset": "VARCHAR(255) NOT NULL DEFAULT 'unspecified'",
+            "model_file_hash": "VARCHAR(64) NOT NULL DEFAULT ''",
+            "is_synthetic_baseline": "BOOLEAN NOT NULL DEFAULT 1",
+        },
+    }
+    with engine.begin() as conn:
+        for table_name, cols in migrations.items():
+            existing = {
+                row[1]
+                for row in conn.exec_driver_sql(f"PRAGMA table_info({table_name})").fetchall()
+            }
+            for col_name, col_def in cols.items():
+                if col_name not in existing:
+                    conn.exec_driver_sql(
+                        f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_def}"
+                    )
+
+
 def init_db(database_url: str) -> tuple[Any, sessionmaker]:
     """Initialize SQLAlchemy engine, enforce SQLite foreign keys, and create tables."""
     if not database_url:
@@ -378,6 +410,8 @@ def init_db(database_url: str) -> tuple[Any, sessionmaker]:
             cursor.close()
 
     Base.metadata.create_all(bind=engine)
+    if database_url.startswith("sqlite"):
+        _ensure_sqlite_schema_migrations(engine)
     session_factory = sessionmaker(
         bind=engine,
         autoflush=False,
